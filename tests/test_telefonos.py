@@ -1,5 +1,7 @@
 """Tests for telefonos_ecuador. All phone numbers are made up."""
 
+import time
+
 import pytest
 
 from telefonos_ecuador import mismo_telefono, normalizar, separar_numeros
@@ -278,6 +280,65 @@ def test_normalizar_extension_en_los_limites(texto):
 
 @pytest.mark.parametrize("guion", [chr(c) for c in range(0x2010, 0x2016)])
 def test_normalizar_guiones_unicode(guion):
+    # Arrange
+    texto = f"098{guion}765{guion}4321"
+
+    # Act
+    resultado = normalizar(texto)
+
+    # Assert
+    assert resultado == "593987654321"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "0987654321\ny 0991234567",
+        "0987654321\no 0991234567",
+        "0987654321\r\nY 0991234567",
+        "0987654321,\no 0991234567",
+        "0987654321\ny/o 0991234567",
+        "0987654321 y o 0991234567",
+    ],
+)
+def test_separar_numeros_conector_tras_otro_separador(texto):
+    # Arrange
+    esperado = DOS_NUMEROS
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+def test_separar_numeros_texto_largo_termina_rapido():
+    # Arrange
+    texto = "hola " * 1000
+
+    # Act
+    inicio = time.perf_counter()
+    resultado = separar_numeros(texto)
+    segundos = time.perf_counter() - inicio
+
+    # Assert
+    assert resultado == []
+    assert segundos < 2
+
+
+def test_separar_numeros_acepta_un_numero_de_ocho_palabras():
+    # Arrange
+    texto = "+593 9 87 65 43 21 ext 12 0991234567"
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == DOS_NUMEROS
+
+
+@pytest.mark.parametrize("guion", ["\u2212", "\ufe58", "\ufe63", "\uff0d"])
+def test_normalizar_signo_menos_y_guiones_anchos(guion):
     # Arrange
     texto = f"098{guion}765{guion}4321"
 

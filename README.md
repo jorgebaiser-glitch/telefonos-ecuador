@@ -47,7 +47,10 @@ a hyphen with spaces around it, and plain spaces. Invalid parts are dropped.
 ## Limitations
 
 - Mobile numbers only. Landlines return `None`.
-- Spaces, hyphens and Unicode dashes are accepted; dots and parentheses are not.
+- Spaces, hyphens, Unicode dashes and the minus sign are accepted; dots and
+  parentheses are not.
+- When spaces separate several numbers, each number can take up to 8
+  space-separated words, extension included.
 - Extensions of 1 to 6 digits (`ext 12`, `x12`) are discarded.
 - Spaces and ` - ` can also appear inside a number, so when they separate
   numbers, every piece must be valid or nothing is extracted. For example,

@@ -11,11 +11,18 @@ _EXTENSION = re.compile(r"(?:ext\.?|x)\s*[0-9]{1,6}\s*$", re.IGNORECASE)
 _ALLOWED = re.compile(r"\+?[0-9\s-]+")
 # An Ecuadorian mobile number without country code or leading zero.
 _MOBILE = re.compile(r"9[0-9]{8}")
-# "y/o" goes first so that "/" does not split it in two.
-_SEPARATORS = re.compile(r"\s+y\s*/\s*o\s+|[/,;\r\n]|\s+[yo]\s+", re.IGNORECASE)
+# "y/o" goes first so that "/" does not split it in two. The (?<!\w) check
+# does not consume the space before, which another separator may have taken.
+_SEPARATORS = re.compile(
+    r"(?<!\w)y\s*/\s*o\s+|[/,;\r\n]|(?<!\w)[yo]\s+", re.IGNORECASE
+)
 _SPACED_HYPHEN = re.compile(r"\s+-\s+")
-# Unicode dashes U+2010 to U+2015, all turned into "-".
-_DASHES = dict.fromkeys(range(0x2010, 0x2016), "-")
+# Unicode dashes, the minus sign and the small and full-width hyphens.
+_DASHES = dict.fromkeys(
+    [*range(0x2010, 0x2016), 0x2212, 0xFE58, 0xFE63, 0xFF0D], "-"
+)
+# Most words one number can take inside a longer text. It bounds the search.
+_MAX_PALABRAS = 8
 
 
 def _limpiar(texto: str) -> str:
@@ -67,7 +74,7 @@ def _agrupar_palabras(texto: str) -> list[str]:
     # resto[i] holds the numbers in palabras[i:], or None if a word is left over.
     resto: list[list[str] | None] = [None] * len(palabras) + [[]]
     for i in reversed(range(len(palabras))):
-        for j in range(i + 1, len(palabras) + 1):
+        for j in range(i + 1, min(i + _MAX_PALABRAS, len(palabras)) + 1):
             numero = normalizar(" ".join(palabras[i:j]))
             if numero is not None and resto[j] is not None:
                 resto[i] = [numero, *resto[j]]
