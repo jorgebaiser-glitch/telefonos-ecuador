@@ -150,6 +150,144 @@ def test_separar_numeros(texto, esperado):
     assert resultado == esperado
 
 
+DOS_NUMEROS = ["593987654321", "593991234567"]
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "0987654321 y/o 0991234567",
+        "0987654321 Y/O 0991234567",
+        "0987654321\n0991234567",
+        "0987654321\r\n0991234567",
+        "0987654321; 0991234567",
+        "0987654321 - 0991234567",
+        "098 765 4321 - 099 123 4567",
+    ],
+)
+def test_separar_numeros_con_mas_separadores(texto):
+    # Arrange
+    esperado = DOS_NUMEROS
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "0987654321 0991234567",
+        "+593 98 765 4321 +593 99 123 4567",
+        "098 765 4321 099 123 4567",
+        "0987654321 ext 12 0991234567",
+    ],
+)
+def test_separar_numeros_por_espacios(texto):
+    # Arrange
+    esperado = DOS_NUMEROS
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["+593 98 765 4321", "098 - 765 - 4321"],
+)
+def test_separar_numeros_no_rompe_un_numero_con_espacios(texto):
+    # Arrange
+    esperado = ["593987654321"]
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "+1 987 654 321",  # foreign: no piece of it may be extracted
+        "001 987 654 321",
+        "+1 - 987 654 321",
+        "0987654321 x 0991234567",
+    ],
+)
+def test_separar_numeros_no_extrae_pedazos(texto):
+    # Arrange: the ambiguous or foreign text comes from parametrize
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == []
+
+
+@pytest.mark.parametrize(
+    "texto, esperado",
+    [
+        ("0987654321 / +593 98 765 4321", ["593987654321"]),
+        ("0991234567, 0987654321, 593991234567", DOS_NUMEROS[::-1]),
+    ],
+)
+def test_separar_numeros_sin_duplicados(texto, esperado):
+    # Arrange: the repeated numbers come from parametrize
+
+    # Act
+    resultado = separar_numeros(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["0987654321 x 0991234567", "0987654321 ext 1234567"],
+)
+def test_normalizar_rechaza_extension_demasiado_larga(texto):
+    # Arrange: the text comes from parametrize
+
+    # Act
+    resultado = normalizar(texto)
+
+    # Assert
+    assert resultado is None
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["0987654321 x1", "0987654321 ext 123456"],
+)
+def test_normalizar_extension_en_los_limites(texto):
+    # Arrange
+    esperado = "593987654321"
+
+    # Act
+    resultado = normalizar(texto)
+
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize("guion", [chr(c) for c in range(0x2010, 0x2016)])
+def test_normalizar_guiones_unicode(guion):
+    # Arrange
+    texto = f"098{guion}765{guion}4321"
+
+    # Act
+    resultado = normalizar(texto)
+
+    # Assert
+    assert resultado == "593987654321"
+
+
 # EXERCISE: replace every ___ with code, delete the skip line and run pytest.
 # Goal: check that a number with hyphens matches the same number with "00593".
 @pytest.mark.skip(reason="Exercise: fill in the blanks")

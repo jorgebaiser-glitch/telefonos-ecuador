@@ -27,6 +27,9 @@ mismo_telefono("0987654321", "00593987654321")   # True
 mismo_telefono("0987654321", "+1 987 654 321")   # False
 
 separar_numeros("0987654321 / 0991234567")       # ["593987654321", "593991234567"]
+separar_numeros("0987654321 y/o 0991234567")     # ["593987654321", "593991234567"]
+separar_numeros("0987654321 0991234567")         # ["593987654321", "593991234567"]
+separar_numeros("0987654321 / +593987654321")    # ["593987654321"]
 ```
 
 The function names are in Spanish: *normalizar* (normalize), *mismo_telefono*
@@ -36,13 +39,20 @@ The function names are in Spanish: *normalizar* (normalize), *mismo_telefono*
 |---|---|
 | `normalizar(texto)` | `"593XXXXXXXXX"`, or `None` if the text is not a valid number |
 | `mismo_telefono(a, b)` | `True` only if both are valid and equal |
-| `separar_numeros(texto)` | List of normalized numbers; splits on `/`, `,`, ` y `, ` o ` and drops invalid parts |
+| `separar_numeros(texto)` | List of normalized numbers, without duplicates, in order of appearance |
+
+`separar_numeros` splits on `/`, `,`, `;`, line breaks, ` y `, ` o `, ` y/o `,
+a hyphen with spaces around it, and plain spaces. Invalid parts are dropped.
 
 ## Limitations
 
 - Mobile numbers only. Landlines return `None`.
-- Spaces and hyphens are accepted; dots and parentheses are not.
-- Extensions (`ext 12`, `x12`) are discarded.
+- Spaces, hyphens and Unicode dashes are accepted; dots and parentheses are not.
+- Extensions of 1 to 6 digits (`ext 12`, `x12`) are discarded.
+- Spaces and ` - ` can also appear inside a number, so when they separate
+  numbers, every piece must be valid or nothing is extracted. For example,
+  `0987654321 +1 599 999 9999` returns `[]`; with `/` or `,` it returns the
+  Ecuadorian number.
 
 All numbers in this repository are made up.
 

@@ -5,18 +5,23 @@ import unicodedata
 
 COUNTRY_CODE = "593"
 
-# "ext 12", "ext. 12" or "x12" at the end of the text.
-_EXTENSION = re.compile(r"(?:ext\.?|x)\s*[0-9]+\s*$", re.IGNORECASE)
+# "ext 12", "ext. 12" or "x12" at the end of the text (1 to 6 digits).
+_EXTENSION = re.compile(r"(?:ext\.?|x)\s*[0-9]{1,6}\s*$", re.IGNORECASE)
 # Digits, whitespace and hyphens, with an optional leading "+".
 _ALLOWED = re.compile(r"\+?[0-9\s-]+")
 # An Ecuadorian mobile number without country code or leading zero.
 _MOBILE = re.compile(r"9[0-9]{8}")
-_SEPARATORS = re.compile(r"/|,|\s+[yo]\s+", re.IGNORECASE)
+# "y/o" goes first so that "/" does not split it in two.
+_SEPARATORS = re.compile(r"\s+y\s*/\s*o\s+|[/,;\r\n]|\s+[yo]\s+", re.IGNORECASE)
+_SPACED_HYPHEN = re.compile(r"\s+-\s+")
+# Unicode dashes U+2010 to U+2015, all turned into "-".
+_DASHES = dict.fromkeys(range(0x2010, 0x2016), "-")
 
 
-def _quitar_invisibles(texto: str) -> str:
-    """Remove invisible format characters (zero-width space, BOM, etc.)."""
-    return "".join(c for c in texto if unicodedata.category(c) != "Cf")
+def _limpiar(texto: str) -> str:
+    """Remove invisible format characters and unify dashes."""
+    visible = "".join(c for c in texto if unicodedata.category(c) != "Cf")
+    return visible.translate(_DASHES)
 
 
 def normalizar(texto: str | None) -> str | None:
@@ -24,7 +29,7 @@ def normalizar(texto: str | None) -> str | None:
     if not isinstance(texto, str):
         return None
 
-    limpio = _EXTENSION.sub("", _quitar_invisibles(texto)).strip()
+    limpio = _EXTENSION.sub("", _limpiar(texto)).strip()
     if not _ALLOWED.fullmatch(limpio):
         return None
 
@@ -53,11 +58,44 @@ def mismo_telefono(a: str | None, b: str | None) -> bool:
     return numero_a is not None and numero_a == normalizar(b)
 
 
+def _agrupar_palabras(texto: str) -> list[str]:
+    """Read space-separated words as numbers, using every word or none.
+
+    Picking loose pieces could turn part of a foreign number into a local one.
+    """
+    palabras = texto.split()
+    # resto[i] holds the numbers in palabras[i:], or None if a word is left over.
+    resto: list[list[str] | None] = [None] * len(palabras) + [[]]
+    for i in reversed(range(len(palabras))):
+        for j in range(i + 1, len(palabras) + 1):
+            numero = normalizar(" ".join(palabras[i:j]))
+            if numero is not None and resto[j] is not None:
+                resto[i] = [numero, *resto[j]]
+                break
+    return resto[0] or []
+
+
+def _extraer(parte: str) -> list[str]:
+    """Return the numbers in a piece that has no explicit separator left."""
+    numero = normalizar(parte)
+    if numero is not None:
+        return [numero]  # Keeps "+593 98 765 4321" in one piece.
+
+    # Like a space, " - " can sit inside a number, so it is all or nothing.
+    grupos = [_agrupar_palabras(trozo) for trozo in _SPACED_HYPHEN.split(parte)]
+    if not all(grupos):
+        return []
+    return [numero for grupo in grupos for numero in grupo]
+
+
 def separar_numeros(texto: str | None) -> list[str]:
-    """Split a field holding several numbers; invalid parts are dropped."""
+    """Split a field holding several numbers, without repeating any.
+
+    Invalid parts are dropped.
+    """
     if not isinstance(texto, str):
         return []
 
-    partes = _SEPARATORS.split(_quitar_invisibles(texto))
-    numeros = (normalizar(parte) for parte in partes)
-    return [numero for numero in numeros if numero is not None]
+    partes = _SEPARATORS.split(_limpiar(texto))
+    numeros = (numero for parte in partes for numero in _extraer(parte))
+    return list(dict.fromkeys(numeros))
